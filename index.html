@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="theme-color" content="#f5f1e9" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>북플립 동화책</title>
+  <!-- manifest는 JavaScript가 HTTP(S) 실행일 때만 연결합니다. -->
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <main id="viewportRoot" class="viewport-root" aria-label="동화책 뷰어">
+    <section id="bookStage" class="book-stage" aria-label="동화책">
+      <!--
+        첫 화면의 왼쪽 빈 페이지와 마지막 화면의 오른쪽 빈 페이지입니다.
+        cover.txt / backcover.txt의 내용은 JavaScript가 안전하게 textContent로 넣습니다.
+      -->
+      <aside id="coverInfoPanel" class="book-info-panel info-left hidden" aria-label="표지 정보">
+        <p id="coverInfoText" class="book-info-text"></p>
+      </aside>
+      <aside id="backInfoPanel" class="book-info-panel info-right hidden" aria-label="뒷표지 정보">
+        <p id="backInfoText" class="book-info-text"></p>
+      </aside>
+
+      <!-- Turn.js가 실제 표지와 본문 페이지를 이 요소 안에 생성합니다. -->
+      <div id="book" class="flipbook" aria-live="polite"></div>
+
+      <div id="loading" class="message-card">
+        <strong>동화책을 준비하고 있습니다.</strong>
+        <span>images, audio, 텍스트 파일을 확인하는 중입니다.</span>
+      </div>
+
+      <div id="errorMessage" class="message-card hidden" role="alert"></div>
+      <div id="pageStatus" class="sr-only" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!--
+    브라우저가 자동 음원 재생을 막았을 때만 나타나는 보조 UI입니다.
+    사용자가 직접 버튼을 누르면 브라우저 정책상 정상적으로 재생할 수 있습니다.
+  -->
+  <div id="audioPrompt" class="audio-prompt hidden" role="status">
+    <span>소리를 재생하려면 눌러주세요.</span>
+    <button id="audioUnlockButton" type="button">소리 켜기</button>
+  </div>
+  <button id="audioToggle" type="button" class="audio-toggle hidden" aria-label="배경음악 끄기">♪</button>
+
+  <!-- index.html을 file://로 직접 연 경우에만 표시되는 안내입니다. -->
+  <div id="localModeNotice" class="local-mode-notice hidden" role="alert">
+    <strong>로컬 파일 모드입니다.</strong>
+    <span>정확한 TXT·오디오 테스트는 이 창을 닫고 START_HERE.bat를 실행하세요.</span>
+  </div>
+
+  <!-- 실제 음원 경로는 audio/bgm.mp3 또는 bgm.wav를 검색한 뒤 지정합니다. -->
+  <audio id="bgmAudio" preload="auto" loop playsinline></audio>
+
+  <!-- audio/1.mp3, 2.wav처럼 현재 본문 번호와 같은 페이지 전용 음원입니다. -->
+  <audio id="pageAudio" preload="auto" playsinline></audio>
+
+  <!-- 모바일 세로 화면에서만 표시되는 안내 -->
+  <div id="orientationGate" class="orientation-gate hidden" role="dialog" aria-modal="true" aria-labelledby="orientationTitle">
+    <div class="orientation-panel">
+      <div class="phone-icon" aria-hidden="true"><span></span></div>
+      <h1 id="orientationTitle">가로 화면으로 봐주세요</h1>
+      <p>책이 화면을 가득 채우도록 가로 화면으로 전환합니다.</p>
+      <button id="landscapeButton" type="button" class="primary-button">가로 화면으로 보기</button>
+      <button id="manualRotateButton" type="button" class="secondary-button">강제 가로 보기</button>
+      <p id="orientationHelp" class="small-help">첫 버튼이 동작하지 않으면 기기를 가로로 돌리거나 ‘강제 가로 보기’를 누르세요.</p>
+    </div>
+  </div>
+
+  <!-- 강제 가로 보기 사용 중 되돌리기용 작은 버튼 -->
+  <button id="exitManualRotate" type="button" class="exit-manual hidden" aria-label="강제 가로 보기 종료">↻</button>
+
+  <script src="./js/jquery.min.js"></script>
+  <script src="./js/turn.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

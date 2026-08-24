@@ -1,0 +1,529 @@
+/*
+  북플립 동화책 스타일
+  --------------------------------------------------------------
+  - 본문 이미지는 JavaScript가 16:9 펼침면 전체를 기준으로 cover 계산합니다.
+  - 1:1 표지/뒷표지는 각 한쪽 페이지에서 object-fit: cover로 표시합니다.
+  - cover.txt와 backcover.txt는 Pretendard 우선 글꼴로 표시합니다.
+*/
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css");
+
+:root {
+  /* 페이지를 넘길 때 책 아래가 드러나도 검게 보이지 않도록 종이색을 사용합니다. */
+  --bg: #f5f1e9;
+  --paper: #f5f1e9;
+  --paper-deep: #ebe3d6;
+  --ink: #25211c;
+  --paper-surface:
+    repeating-linear-gradient(
+      0deg,
+      rgba(70, 55, 38, 0.008) 0,
+      rgba(70, 55, 38, 0.008) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(circle at 50% 40%, rgba(255,255,255,0.70), transparent 60%),
+    linear-gradient(135deg, var(--paper) 0%, var(--paper-deep) 100%);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--bg);
+  overscroll-behavior: none;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  font-family: Pretendard, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+button {
+  font: inherit;
+}
+
+.viewport-root,
+.book-stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  /* 넘김 애니메이션에서 순간적으로 보이는 바닥도 빈 종이와 같은 색입니다. */
+  background: var(--paper-surface);
+}
+
+.book-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/*
+  처음/마지막 화면에서 책 바깥에 남는 한쪽 빈 페이지입니다.
+  실제 flipbook보다 아래에 배치하여 페이지가 넘어올 때 자연스럽게 가려집니다.
+*/
+.book-info-panel {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  display: flex;
+  padding:
+    max(clamp(28px, 5.5vh, 72px), var(--safe-top))
+    max(clamp(28px, 5vw, 92px), var(--safe-right))
+    max(clamp(30px, 6vh, 82px), var(--safe-bottom))
+    max(clamp(28px, 5vw, 92px), var(--safe-left));
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--paper-surface);
+  color: var(--ink);
+}
+
+.book-info-panel::after {
+  /* 종이 결은 --paper-surface에 통합되어 stage와 정보지가 동일하게 보입니다. */
+  content: none;
+}
+
+.book-info-panel.info-left {
+  left: 0;
+  align-items: flex-end;
+  justify-content: flex-start;
+  text-align: left;
+  box-shadow: inset -22px 0 28px -28px rgba(0,0,0,0.65);
+}
+
+.book-info-panel.info-right {
+  right: 0;
+  align-items: flex-end;
+  justify-content: flex-end;
+  text-align: right;
+  box-shadow: inset 22px 0 28px -28px rgba(0,0,0,0.65);
+}
+
+.book-info-text {
+  position: relative;
+  z-index: 1;
+  width: min(76%, 620px);
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: clamp(13px, 1.35vw, 23px);
+  font-weight: 500;
+  line-height: 1.72;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Turn.js 책 컨테이너 */
+.flipbook {
+  position: relative;
+  z-index: 2;
+  display: none;
+  flex: 0 0 auto;
+  margin: 0 !important;
+}
+
+.flipbook.ready {
+  display: block;
+}
+
+.flipbook .page {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: var(--paper);
+  image-rendering: auto;
+}
+
+.image-page .page-image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 1:1 표지/뒷표지는 한쪽 페이지 전체를 비율 유지한 채 중앙 크롭합니다. */
+.cover-page .page-image {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+}
+
+/* 본문 이미지 크기와 위치는 펼침면 전체를 기준으로 app.js가 픽셀 계산합니다. */
+.sheet-page .page-image {
+  object-fit: fill;
+}
+
+/* 중앙 제본부의 아주 약한 음영 */
+.flipbook .sheet-left::after,
+.flipbook .sheet-right::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  width: 2.8%;
+  pointer-events: none;
+  opacity: 0.40;
+}
+
+.flipbook .sheet-left::after {
+  right: 0;
+  background: linear-gradient(to left, rgba(0,0,0,0.28), rgba(0,0,0,0));
+}
+
+.flipbook .sheet-right::after {
+  left: 0;
+  background: linear-gradient(to right, rgba(0,0,0,0.28), rgba(0,0,0,0));
+}
+
+.flipbook .cover-front,
+.flipbook .cover-back {
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);
+}
+
+.placeholder-page {
+  display: grid;
+  place-items: center;
+  padding: 5%;
+  background: linear-gradient(135deg, var(--paper) 0%, var(--paper-deep) 100%);
+  color: #3a352e;
+  text-align: center;
+}
+
+.placeholder-inner {
+  max-width: 82%;
+  line-height: 1.55;
+}
+
+.placeholder-inner strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: clamp(16px, 2.2vw, 28px);
+}
+
+.placeholder-inner span {
+  display: block;
+  opacity: 0.72;
+  font-size: clamp(11px, 1.2vw, 16px);
+}
+
+.message-card {
+  position: absolute;
+  z-index: 1200;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(440px, calc(100% - 40px));
+  padding: 20px 22px;
+  display: grid;
+  gap: 7px;
+  border-radius: 12px;
+  background: rgba(20,20,20,0.90);
+  color: #fff;
+  box-shadow: 0 18px 70px rgba(0,0,0,0.35);
+  text-align: center;
+}
+
+.message-card strong {
+  font-size: 15px;
+}
+
+.message-card span,
+.message-card p {
+  margin: 0;
+  color: rgba(255,255,255,0.72);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* 자동재생 차단 시에만 보이는 작은 안내 */
+.audio-prompt {
+  position: fixed;
+  z-index: 90000;
+  left: 50%;
+  top: max(18px, var(--safe-top));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 96px);
+  padding: 9px 10px 9px 14px;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 999px;
+  background: rgba(15,15,15,0.80);
+  color: #fff;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 13px;
+  touch-action: manipulation;
+}
+
+.audio-prompt button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font-size: 12px;
+  font-weight: 750;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.local-mode-notice {
+  position: fixed;
+  z-index: 90002;
+  left: 50%;
+  bottom: max(16px, var(--safe-bottom));
+  transform: translateX(-50%);
+  width: min(620px, calc(100% - 28px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 10px 14px;
+  border: 1px solid rgba(255,210,120,0.38);
+  border-radius: 12px;
+  background: rgba(50,34,8,0.90);
+  color: #fff7e6;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.28);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.local-mode-notice strong {
+  flex: 0 0 auto;
+}
+
+.audio-toggle {
+  position: fixed;
+  z-index: 90001;
+  right: max(14px, var(--safe-right));
+  top: max(14px, var(--safe-top));
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 50%;
+  background: rgba(0,0,0,0.50);
+  color: #fff;
+  box-shadow: 0 6px 22px rgba(0,0,0,0.22);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.audio-toggle.is-paused {
+  color: rgba(255,255,255,0.58);
+}
+
+.orientation-gate {
+  position: fixed;
+  z-index: 100000;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: max(22px, var(--safe-top)) max(22px, var(--safe-right)) max(22px, var(--safe-bottom)) max(22px, var(--safe-left));
+  background: #0b0b0b;
+  color: #fff;
+  text-align: center;
+}
+
+.orientation-panel {
+  width: min(420px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.orientation-panel h1 {
+  margin: 4px 0 0;
+  font-size: clamp(22px, 6vw, 32px);
+  letter-spacing: -0.04em;
+}
+
+.orientation-panel p {
+  margin: 0 0 6px;
+  max-width: 340px;
+  color: rgba(255,255,255,0.70);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.phone-icon {
+  width: 72px;
+  height: 112px;
+  position: relative;
+  border: 4px solid #fff;
+  border-radius: 13px;
+  transform: rotate(90deg);
+  animation: phone-nudge 1.6s ease-in-out infinite;
+}
+
+.phone-icon::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 18px;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgba(255,255,255,0.75);
+}
+
+@keyframes phone-nudge {
+  0%, 100% { transform: rotate(82deg); }
+  50% { transform: rotate(98deg); }
+}
+
+.primary-button,
+.secondary-button {
+  width: min(310px, 100%);
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.primary-button {
+  background: #fff;
+  color: #111;
+  font-weight: 750;
+}
+
+.secondary-button {
+  background: rgba(255,255,255,0.10);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.20);
+}
+
+.orientation-panel .small-help {
+  margin-top: 2px;
+  color: rgba(255,255,255,0.48);
+  font-size: 12px;
+}
+
+.exit-manual {
+  position: fixed;
+  z-index: 100001;
+  right: max(10px, var(--safe-right));
+  top: max(10px, var(--safe-top));
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(255,255,255,0.24);
+  border-radius: 50%;
+  background: rgba(0,0,0,0.50);
+  color: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/*
+  브라우저가 orientation lock을 허용하지 않을 때의 최종 대안입니다.
+  세로 viewport 자체를 90도 돌리고 width/height를 맞바꿉니다.
+*/
+body.manual-landscape .viewport-root {
+  left: 50%;
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  height: 100dvw;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+}
+
+body.manual-landscape .orientation-gate {
+  display: none !important;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+@media (max-width: 760px) {
+  .book-info-panel {
+    padding: 24px 28px 30px;
+  }
+
+  .book-info-text {
+    width: 86%;
+    font-size: clamp(10px, 2.1vw, 14px);
+    line-height: 1.55;
+  }
+
+  .audio-prompt span {
+    display: none;
+  }
+
+  .local-mode-notice {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-icon {
+    animation: none;
+  }
+}

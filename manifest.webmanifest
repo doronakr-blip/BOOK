@@ -1,0 +1,10 @@
+{
+  "name": "북플립 동화책",
+  "short_name": "동화책",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#f5f1e9",
+  "theme_color": "#f5f1e9"
+}
